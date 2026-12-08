@@ -288,7 +288,7 @@ export default function Goals({ goals, setGoals, say }: P) {
 
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 items-start gap-3">
             {goals.map(g => (
-              <SwipeDelete key={g.id} onDelete={() => remove(g)}>
+              <SwipeDelete key={g.id} className="w-full min-w-0" onDelete={() => remove(g)}>
                 <Card
                   onClick={() => g.category === 'Físico' ? openPhysical(g) : setD(draft(g))}
                   className="!w-full !min-w-0"

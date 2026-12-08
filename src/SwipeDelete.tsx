@@ -1,22 +1,70 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import { Trash2 } from 'lucide-react';
 
 const actionWidth = 88;
+const settleDuration = 180;
 
-export default function SwipeDelete({ children, onDelete }: {
-  children: ReactNode;
+type Gesture = {
+  id: number;
+  x: number;
+  y: number;
+  origin: number;
+  horizontal: boolean;
+  action: HTMLButtonElement | null;
+};
+
+export default function SwipeDelete({ children, onDelete, className = '' }: {
+  children: ReactElement;
   onDelete: () => void;
+  className?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [drag, setDrag] = useState<number | null>(null);
-  const gesture = useRef<{ id: number; x: number; y: number; horizontal: boolean }>();
+  const row = useRef<HTMLDivElement>(null);
+  const gesture = useRef<Gesture>();
   const ignoreClick = useRef(false);
-  const offset = drag ?? (open ? actionWidth : 0);
+  const releaseClip = useRef<number>();
+  const [open, setOpen] = useState(false);
 
-  const start = (event: PointerEvent) => {
+  const settle = (nextOpen: boolean) => {
+    const element = row.current;
+    if (!element) return;
+    window.clearTimeout(releaseClip.current);
+    delete element.dataset.swipeDragging;
+    element.style.setProperty('--swipe-offset', nextOpen ? `${actionWidth}px` : '0px');
+    if (nextOpen) {
+      element.dataset.swipeActive = '';
+    } else {
+      releaseClip.current = window.setTimeout(() => {
+        delete element.dataset.swipeActive;
+      }, settleDuration);
+    }
+    setOpen(nextOpen);
+  };
+
+  useEffect(() => () => window.clearTimeout(releaseClip.current), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: globalThis.PointerEvent) => {
+      if (event.target instanceof Node && !row.current?.contains(event.target)) settle(false);
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    return () => document.removeEventListener('pointerdown', closeOutside, true);
+  }, [open]);
+
+  const start = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return;
     ignoreClick.current = false;
-    if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+    if (event.pointerType !== 'touch') return;
+    gesture.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      origin: open ? actionWidth : 0,
+      horizontal: false,
+      action: open && event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('.swipe-delete-action')
+        : null,
+    };
   };
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
@@ -25,59 +73,71 @@ export default function SwipeDelete({ children, onDelete }: {
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
     if (!current.horizontal) {
-      if (Math.abs(dy) >= 10 && Math.abs(dy) >= Math.abs(dx)) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.25 || (!current.origin && dx > 0)) {
         gesture.current = undefined;
         return;
       }
-      if (Math.abs(dx) < 12 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
-      if (!open && dx > 0) return;
+      // Touch already has implicit capture. Transferring it from a child can
+      // emit lostpointercapture during the drag.
       current.horizontal = true;
       ignoreClick.current = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
+      window.clearTimeout(releaseClip.current);
+      event.currentTarget.dataset.swipeActive = '';
+      event.currentTarget.dataset.swipeDragging = '';
     }
-    setDrag(Math.max(0, Math.min(actionWidth, (open ? actionWidth : 0) - dx)));
+
+    const offset = Math.max(0, Math.min(actionWidth, current.origin - dx));
+    event.currentTarget.style.setProperty('--swipe-offset', `${offset}px`);
   };
 
   const finish = (event: PointerEvent, cancelled = false) => {
     const current = gesture.current;
     if (!current || current.id !== event.pointerId) return;
     gesture.current = undefined;
-    setDrag(null);
-    if (!cancelled && current.horizontal) {
-      const distance = current.x - event.clientX;
-      setOpen(open ? distance > -28 : distance >= 36);
+    if (!current.horizontal) {
+      if (!cancelled && current.action && Math.hypot(event.clientX - current.x, event.clientY - current.y) < 8 &&
+          current.action.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+        ignoreClick.current = true;
+        settle(false);
+        onDelete();
+      }
+      return;
     }
+
+    const distance = current.x - event.clientX;
+    const wasOpen = current.origin > 0;
+    settle(cancelled ? wasOpen : wasOpen ? distance > -28 : distance >= 36);
   };
 
   return (
-    <div className="relative min-w-0 overflow-hidden rounded-[var(--surface-radius)]" onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-    }} onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}>
-      <div
-        className={drag === null ? 'motion-safe:transition-transform' : undefined}
-        style={{ touchAction: 'pan-y pinch-zoom', transform: `translateX(-${offset}px)` }}
-        onPointerDown={start}
-        onPointerMove={move}
-        onPointerUp={event => finish(event)}
-        onPointerCancel={event => finish(event, true)}
-        onLostPointerCapture={event => finish(event, true)}
-        onClickCapture={event => {
-          if ((ignoreClick.current && event.detail > 0) || open) {
-            event.stopPropagation();
-            event.preventDefault();
-            if (!ignoreClick.current) setOpen(false);
-            ignoreClick.current = false;
-          }
-        }}
-      >
-        {children}
-      </div>
+    <div
+      ref={row}
+      className={`swipe-delete ${className}`}
+      onPointerDown={start}
+      onPointerMove={move}
+      onPointerUp={event => finish(event)}
+      onPointerCancel={event => finish(event, true)}
+      onKeyDown={event => { if (event.key === 'Escape' && open) settle(false); }}
+      onClickCapture={event => {
+        if (!ignoreClick.current || event.detail === 0) return;
+        ignoreClick.current = false;
+        event.stopPropagation();
+        event.preventDefault();
+      }}
+    >
+      {children}
       <button
         type="button"
-        className={`absolute inset-y-0 right-0 grid content-center justify-items-center gap-1 bg-danger text-on text-xs font-medium ${drag === null ? 'motion-safe:transition-transform' : ''}`}
-        style={{ width: actionWidth, transform: `translateX(${actionWidth - offset}px)` }}
-        onFocus={() => setOpen(true)}
-        onClick={() => { setOpen(false); onDelete(); }}
+        className="swipe-delete-action grid content-center justify-items-center gap-1 bg-danger text-on text-xs font-medium"
+        data-open={open}
+        style={{ width: actionWidth }}
+        onFocus={event => { if (event.currentTarget.matches(':focus-visible')) settle(true); }}
+        onClick={() => {
+          if (!open || gesture.current?.horizontal) return;
+          settle(false);
+          onDelete();
+        }}
       >
         <Trash2 size={18} aria-hidden="true" />
         Excluir
