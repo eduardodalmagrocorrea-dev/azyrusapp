@@ -62,10 +62,12 @@ const legacyNotes = [
   { id: 'b', title: 'Segunda', content: '', createdAt: '2024-01-01', updatedAt: '2026-10-02' },
 ];
 const legacyRaw = JSON.stringify(legacyNotes);
-const notesContext = { exports: {}, localStorage: { getItem: key => {
-  assert.equal(key, 'azyrus-notes-v1');
-  return legacyRaw;
-} } };
+const localEntries = { 'azyrus-notes-v1': legacyRaw };
+const notesContext = { exports: {}, localStorage: Object.defineProperties(localEntries, {
+  getItem: { value: key => localEntries[key] ?? null },
+  setItem: { value: (key, value) => { localEntries[key] = value; } },
+  removeItem: { value: key => { delete localEntries[key]; } },
+}) };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/notes.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, notesContext);
@@ -100,5 +102,25 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/notes.ts', 'utf8'), {
   assert.equal((await context.exports.dbGet('notes'))[2].title, 'Nova');
   assert.equal(JSON.stringify(notesContext.exports.loadPreviousNotes()), legacyRaw);
   await assert.rejects(context.exports.dbCommitBatch(writes), /dados mudaram/);
+  const { rememberNoteDraft, recoverNoteDrafts, forgetNoteDraft } = notesContext.exports;
+  const intermediate = { ...loaded[0], title: 'Novo título', updatedAt: '2026-11-27' };
+  const latest = { ...intermediate, content: 'Último texto', updatedAt: '2026-11-28' };
+  rememberNoteDraft(loaded[0], intermediate);
+  rememberNoteDraft(intermediate, latest);
+  assert.equal(recoverNoteDrafts(loaded)[0].content, latest.content);
+  assert.equal(recoverNoteDrafts([intermediate])[0].content, latest.content);
+  const concurrent = [{ ...loaded[0], content: 'Outra janela', updatedAt: '2026-11-29' }];
+  assert.equal(recoverNoteDrafts(concurrent), concurrent);
+  forgetNoteDraft(latest.id, intermediate);
+  assert.equal(recoverNoteDrafts(loaded)[0].title, latest.title);
+  forgetNoteDraft(latest.id, latest);
+  assert.equal(recoverNoteDrafts(loaded), loaded);
+  const blank = { ...latest, id: '', title: '', content: '' };
+  const newNote = { ...nextNotes[2] };
+  rememberNoteDraft(blank, newNote);
+  assert.equal(recoverNoteDrafts(loaded).find(note => note.id === newNote.id).title, newNote.title);
+  forgetNoteDraft(newNote.id);
+  assert.equal(recoverNoteDrafts(loaded), loaded);
+  console.log('OK: recuperação do salvamento automático das notas.');
   console.log('OK: nova tentativa, lote atômico, falha de escrita e conflito (IndexedDB simulado).');
 })().catch(error => { console.error(error); process.exitCode = 1; });

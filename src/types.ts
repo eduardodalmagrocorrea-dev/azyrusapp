@@ -85,6 +85,7 @@ export type ExerciseSet = {
 };
 
 export type Exercise = {
+  photo?: string;
   id: string;
   name: string;
   sets: ExerciseSet[];

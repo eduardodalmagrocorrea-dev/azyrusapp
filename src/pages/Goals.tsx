@@ -1,3 +1,4 @@
+import SwipeDelete from '../SwipeDelete';
 
 import { useRef, useState } from 'react';
 import {
@@ -287,7 +288,7 @@ export default function Goals({ goals, setGoals, say }: P) {
 
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 items-start gap-3">
             {goals.map(g => (
-              <div key={g.id} style={{ minWidth: 0, width: '100%' }}>
+              <SwipeDelete key={g.id} onDelete={() => remove(g)}>
                 <Card
                   onClick={() => g.category === 'Físico' ? openPhysical(g) : setD(draft(g))}
                   className="!w-full !min-w-0"
@@ -333,7 +334,7 @@ export default function Goals({ goals, setGoals, say }: P) {
                     </div>
                   )}
                 </Card>
-              </div>
+              </SwipeDelete>
             ))}
           </div>
         </>
@@ -444,7 +445,8 @@ export default function Goals({ goals, setGoals, say }: P) {
               ) : (
                 <div className="space-y-3">
                   {records.map(r => (
-                    <Card key={r.id} className="!p-4">
+                    <SwipeDelete key={r.id} onDelete={() => setRecordToDelete(r.id)}>
+                    <Card className="!p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-medium">{dateLabel(r.date)}</p>
@@ -472,6 +474,7 @@ export default function Goals({ goals, setGoals, say }: P) {
                         Excluir registro
                       </button>
                     </Card>
+                    </SwipeDelete>
                   ))}
                 </div>
               )}

@@ -1,5 +1,7 @@
+import SwipeDelete from '../SwipeDelete';
+import { compressExercisePhoto } from '../exercisePhoto';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -8,6 +10,7 @@ import {
   ChevronRight,
   Clock3,
   Dumbbell,
+  ImagePlus,
   Pencil,
   Play,
   Plus,
@@ -63,9 +66,11 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
   const [doneExercises, setDoneExercises] = useState<string[]>([]);
   const [doneSets, setDoneSets] = useState<string[]>([]);
   const [exerciseIndex, setExerciseIndex] = useState(0);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const editSession = useRef(0);
 
   const save = () => {
-    if (!form || !form.name.trim()) return;
+    if (!form || !form.name.trim() || photoBusy) return;
 
     const workout: Workout = {
       ...form,
@@ -108,10 +113,32 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
   const remove = (workout: Workout) => {
     if (!confirm(`Excluir "${workout.name}"?`)) return;
 
+    editSession.current++;
     setWorkouts((list) => list.filter((item) => item.id !== workout.id));
     setViewing(null);
     setForm(null);
     say('Treino excluído');
+  };
+
+  const changePhoto = async (exerciseId: string, file: File) => {
+    const session = editSession.current;
+    setPhotoBusy(true);
+    try {
+      const photo = await compressExercisePhoto(file);
+      if (session !== editSession.current) return;
+      setForm(current => current && ({
+        ...current,
+        exercises: current.exercises.map(exercise =>
+          exercise.id === exerciseId ? { ...exercise, photo } : exercise
+        ),
+      }));
+    } catch {
+      if (session === editSession.current) {
+        say('Não foi possível abrir a foto. Tente uma imagem JPEG ou PNG.');
+      }
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const addExercise = () => {
@@ -249,7 +276,8 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
       ) : (
         <div className="data-list">
           {currentDay.map((workout) => (
-            <Card key={workout.id} className="flat-group">
+            <SwipeDelete key={workout.id} onDelete={() => remove(workout)}>
+            <Card className="flat-group">
               <div className="flex items-center gap-3">
                 <div className="size-11 rounded-xl bg-ac/10 grid place-items-center">
                   <Dumbbell size={21} />
@@ -277,7 +305,8 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
                   <Pencil size={16} /> Editar
                 </Btn>
               </div>
-              </Card>
+            </Card>
+            </SwipeDelete>
           ))}
         </div>
       )}
@@ -340,6 +369,11 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
                       {index + 1}/{viewing.exercises.length}
                     </span>
                   </button>
+
+                  {exercise.photo && (
+                    <img src={exercise.photo} alt={`Foto de ${exercise.name}`}
+                      className="w-full max-h-64 object-contain bg-bg" loading="lazy" />
+                  )}
 
                   <div className="grid grid-cols-[1fr_1fr_1fr] px-4 py-2 bg-sf text-[11px] font-semibold text-mu">
                     <span>SÉRIE</span>
@@ -438,7 +472,10 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
       {form && (
         <Sheet
           title={form.id ? 'Editar treino' : 'Novo treino'}
-          onClose={() => setForm(null)}
+          onClose={() => {
+            editSession.current++;
+            setForm(null);
+          }}
         >
           <Field
             label="Nome do treino"
@@ -514,7 +551,7 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
                     className="mt-6 size-11 grid place-items-center text-mu"
                     aria-label="Excluir exercício"
                     onClick={() =>
-                      setForm({
+                      confirm(`Excluir o exercício "${exercise.name || index + 1}"?`) && setForm({
                         ...form,
                         exercises: form.exercises.filter(
                           (item) => item.id !== exercise.id,
@@ -524,6 +561,33 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
                   >
                     <Trash2 size={18} />
                   </button>
+                </div>
+
+                <div className="mb-3">
+                  {exercise.photo && (
+                    <img src={exercise.photo} alt={`Foto de ${exercise.name || 'exercício'}`}
+                      className="w-full max-h-56 rounded-xl object-contain bg-sf" />
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="control control-ghost relative inline-flex items-center gap-2 px-3 focus-within:outline">
+                      <ImagePlus size={17} aria-hidden="true" />
+                      {exercise.photo ? 'Substituir foto' : 'Adicionar foto'}
+                      <input type="file" accept="image/*" disabled={photoBusy}
+                        className="absolute inset-0 size-full cursor-pointer opacity-0"
+                        onChange={event => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = '';
+                          if (file) void changePhoto(exercise.id, file);
+                        }}
+                      />
+                    </label>
+                    {exercise.photo && (
+                      <Btn variant="ghost" type="button" disabled={photoBusy}
+                        onClick={() => updateExercise(exercise.id, { photo: undefined })}>
+                        Remover foto
+                      </Btn>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -612,9 +676,9 @@ export default function Workouts({ workouts, setWorkouts, say, initialDay }: P) 
           <Btn
             className="w-full mt-4"
             onClick={save}
-            disabled={!form.name.trim()}
+            disabled={!form.name.trim() || photoBusy}
           >
-            Salvar treino
+            {photoBusy ? 'Preparando foto…' : 'Salvar treino'}
           </Btn>
 
           {form.id && (

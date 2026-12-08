@@ -1,3 +1,4 @@
+import SwipeDelete from '../SwipeDelete';
 
 import { useState } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
@@ -141,12 +142,8 @@ export default function Habits({ habits, setHabits, say }: P) {
               const isDue = due(h, t);
 
               return (
-                <div
-                  key={h.id}
-                  className={cx(
-                    'data-row'
-                  )}
-                >
+                <SwipeDelete key={h.id} onDelete={() => remove(h)}>
+                <div className="data-row">
                   <button
                     type="button"
                     onClick={() => toggle(h.id)}
@@ -176,6 +173,7 @@ export default function Habits({ habits, setHabits, say }: P) {
                     <span className="row-detail">{isDue ? freq(h) : 'Fora da programação de hoje'}{isDue && habitTime(h, t.getDay()) && ` · ${habitTime(h, t.getDay())}`}</span>
                   </button>
                 </div>
+                </SwipeDelete>
               );
             })}
           </div>

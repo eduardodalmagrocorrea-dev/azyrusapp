@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Asterisk,
   CalendarDays,
@@ -45,7 +45,7 @@ import PasswordGate from './PasswordGate';
 import Assistant from './Assistant';
 import { listTargets, type AICollections, type AIReview } from './aiBatch';
 import { dbCommitBatch } from './db';
-import { loadPreviousNotes } from './notes';
+import { forgetNoteDraft, loadPreviousNotes, recoverNoteDrafts } from './notes';
 
 import {
   subscribeToPush,
@@ -125,6 +125,17 @@ export default function App() {
 
   const [notes, setNotes, notesReady, notesError, noteStore] =
     useStore<Note[]>('notes', [], loadPreviousNotes);
+  const notesRecovered = useRef(false);
+  useEffect(() => {
+    if (!notesReady) return;
+    if (!notesRecovered.current) {
+      notesRecovered.current = true;
+      setNotes(recoverNoteDrafts);
+    }
+    if (noteStore.isSaved) {
+      for (const note of notes) forgetNoteDraft(note.id, note);
+    }
+  }, [notesReady, notes, noteStore.isSaved, setNotes]);
 
   const [tab, setTab] = useState<Tab>('home');
   const [workoutDay, setWorkoutDay] = useState<number>();
@@ -277,6 +288,8 @@ export default function App() {
       <Tasks
         notes={notes}
         setNotes={setNotes}
+        notesStatus={notesError}
+        notesSaved={noteStore.isSaved}
         tasks={tasks}
         setTasks={setTasks}
         say={say}
@@ -389,7 +402,7 @@ export default function App() {
         </div>
       </main>
 
-      {storageErrors.includes('write') ? <div role="alert" className="fixed top-0 inset-x-0 z-50 bg-red-800 text-white p-3 text-center text-sm">Não foi possível salvar os dados. Mantenha o aplicativo aberto e tente novamente. <button className="underline" onClick={() => window.dispatchEvent(new Event('azyrus-retry-save'))}>Tentar salvar</button></div> : storageErrors.includes('saving') ? <div role="status" className="fixed top-0 inset-x-0 z-50 bg-sf text-tx p-2 text-center text-sm">Salvando alterações...</div> : null}
+      {storageErrors.includes('write') ? <div role="alert" className="fixed top-0 inset-x-0 z-50 bg-red-800 text-white p-3 text-center text-sm">Não foi possível salvar os dados. Mantenha o aplicativo aberto e tente novamente. <button className="underline" onClick={() => window.dispatchEvent(new Event('azyrus-retry-save'))}>Tentar salvar</button></div> : storageErrors.slice(0, -1).includes('saving') ? <div role="status" className="fixed top-0 inset-x-0 z-50 bg-sf text-tx p-2 text-center text-sm">Salvando alterações...</div> : null}
       {showAssistant && <Assistant onClose={() => setShowAssistant(false)} onConfirm={confirmAI} collections={aiCollections} targets={listTargets(aiCollections)} />}
       <nav
         ref={element => { if (element) element.inert = showAssistant; }}

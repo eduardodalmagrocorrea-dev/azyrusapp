@@ -1,3 +1,5 @@
+import SwipeDelete from '../SwipeDelete';
+import { forgetNoteDraft, rememberNoteDraft } from '../notes';
 
 import { useMemo, useState } from 'react';
 import {
@@ -29,6 +31,8 @@ const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 type P = {
   notes: Note[];
   setNotes: Setter<Note[]>;
+  notesStatus: 'read' | 'write' | 'saving' | null;
+  notesSaved: boolean;
   tasks: Task[];
   setTasks: Setter<Task[]>;
   say: (message: string) => void;
@@ -75,7 +79,7 @@ const blankNote = (): Note => {
   };
 };
 
-export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
+export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, notesSaved, say }: P) {
   const [tab, setTab] = useState<'notes' | 'calendar'>('calendar');
   const [search, setSearch] = useState('');
   const [editingNote, setEditingNote] = useState<Note | null>(null);
@@ -131,37 +135,29 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
     return groups;
   }, [filteredNotes]);
 
-  const saveNote = () => {
-    if (!editingNote) return;
-
-    if (!editingNote.title.trim() && !editingNote.content.trim()) {
-      setEditingNote(null);
+  const updateNote = (field: 'title' | 'content', value: string) => {
+    if (!editingNote || editingNote[field] === value) return;
+    const note = { ...editingNote, [field]: value };
+    if (!note.id && !note.title.trim() && !note.content.trim()) {
+      setEditingNote(note);
       return;
     }
 
-    const now = new Date().toISOString();
-    const note: Note = {
-      ...editingNote,
-      title: editingNote.title.trim() || 'Nova Nota',
-      id: editingNote.id || uid(),
-      createdAt: editingNote.createdAt || now,
-      updatedAt: now,
-    };
-
+    note.id ||= uid();
+    note.updatedAt = new Date(Math.max(Date.now(), Date.parse(editingNote.updatedAt) + 1 || 0)).toISOString();
+    rememberNoteDraft(editingNote, note);
+    setEditingNote(note);
     setNotes(list =>
-      note.id && list.some(item => item.id === note.id)
+      list.some(item => item.id === note.id)
         ? list.map(item => item.id === note.id ? note : item)
         : [note, ...list]
     );
-
-    setEditingNote(null);
-    setViewingNote(null);
-    say('Nota salva');
   };
 
   const deleteNote = (note: Note) => {
     if (!confirm(`Excluir a nota "${note.title || 'Nova Nota'}"?`)) return;
 
+    forgetNoteDraft(note.id);
     setNotes(list => list.filter(item => item.id !== note.id));
     setEditingNote(null);
     setViewingNote(null);
@@ -342,8 +338,8 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
 
                   <div className="data-list">
                     {group.notes.map(note => (
+                      <SwipeDelete key={note.id} onDelete={() => deleteNote(note)}>
                       <button
-                        key={note.id}
                         type="button"
                         onClick={() => openNote(note)}
                         className="w-full min-w-0 text-left py-3 px-1 flex flex-col hover:text-ac"
@@ -369,6 +365,7 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
                             : 'Nota vazia'}
                         </p>
                       </button>
+                      </SwipeDelete>
                     ))}
                   </div>
                 </section>
@@ -501,7 +498,8 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
           ) : (
             <div className="data-list">
               {selectedTasks.map(task => (
-                <Card key={task.id} className="flat-group">
+                <SwipeDelete key={task.id} onDelete={() => deleteTask(task)}>
+                <Card className="flat-group">
                   <button
                     type="button"
                     onClick={() => setTaskForm({ ...task })}
@@ -552,6 +550,7 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
                     </button>
                   </div>
                 </Card>
+                </SwipeDelete>
               ))}
             </div>
           )}
@@ -570,7 +569,7 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
             label="Título"
             value={editingNote.title}
             onChange={event =>
-              setEditingNote({ ...editingNote, title: event.target.value })
+              updateNote('title', event.target.value)
             }
             placeholder="Título da nota"
             autoFocus
@@ -583,24 +582,18 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, say }: P) {
           <textarea
             value={editingNote.content}
             onChange={event =>
-              setEditingNote({ ...editingNote, content: event.target.value })
+              updateNote('content', event.target.value)
             }
             placeholder="Comece a escrever..."
             rows={12}
             className="w-full resize-y rounded-xl border border-ln bg-sf p-3 text-sm outline-none focus:border-ac"
           />
 
-          <p className="text-xs text-mu mt-2">
-            Última edição: {formatNoteDate(editingNote.updatedAt)}
+          <p className="min-h-4 text-xs text-mu mt-2" role="status">
+            {editingNote.id && (notesStatus === 'write'
+              ? 'Falha ao salvar'
+              : notesSaved ? 'Salvo neste aparelho' : 'Salvando…')}
           </p>
-
-          <Btn
-            className="w-full mt-4"
-            onClick={saveNote}
-            disabled={!editingNote.title.trim() && !editingNote.content.trim()}
-          >
-            Salvar nota
-          </Btn>
 
           {editingNote.id && (
             <Btn
