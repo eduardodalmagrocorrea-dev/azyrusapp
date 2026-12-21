@@ -1,7 +1,7 @@
 
 import { supabase } from './lib/supabase.js';
 import { sameOrigin, session } from './lib/security.js';
-import { parseReminderSchedule } from './lib/reminder-schedule.js';
+import { parseReminderSchedule, PHYSIOTHERAPY_REMINDER_ID, PHYSIOTHERAPY_TIMEZONE } from './lib/reminder-schedule.js';
 
 export default async function handler(
 req: any,
@@ -59,7 +59,7 @@ res: any
         habit_name: reminder.habitName,
         reminder_time: reminder.time,
         days: reminder.days,
-        timezone: timezone || 'America/Sao_Paulo',
+        timezone: reminder.habitId === PHYSIOTHERAPY_REMINDER_ID ? PHYSIOTHERAPY_TIMEZONE : (timezone || 'America/Sao_Paulo'),
         enabled: true,
         updated_at: new Date().toISOString(),
       }));

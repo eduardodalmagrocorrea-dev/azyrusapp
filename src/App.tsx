@@ -137,7 +137,21 @@ export default function App() {
     }
   }, [notesReady, notes, noteStore.isSaved, setNotes]);
 
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'physiotherapy' ? 'tasks' : 'home');
+  const [physioReminder, setPhysioReminder] = useLocal('azyrus-physio-reminder-v1', { enabled: false });
+  const [physioReminderBusy, setPhysioReminderBusy] = useState(false);
+  const [physioOpenRequest, setPhysioOpenRequest] = useState(0);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'AZYRUS_OPEN_PHYSIO') return;
+      setTab('tasks');
+      setPhysioOpenRequest(n => n + 1);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
   const [workoutDay, setWorkoutDay] = useState<number>();
 
   const [morePage, setMorePage] =
@@ -171,13 +185,13 @@ export default function App() {
       return;
     }
 
-    syncHabitReminders(habits).catch(error => {
+    syncHabitReminders(habits, physioReminder.enabled).catch(error => {
       console.error(
         'Erro ao sincronizar lembretes:',
         error
       );
     });
-  }, [habits, r1, authenticated, st.onboarded]);
+  }, [habits, r1, authenticated, st.onboarded, physioReminder.enabled]);
 
   const aiCollections: AICollections = {
     habit: habits, event: tasks, goal: goals, workout: workouts,
@@ -209,7 +223,7 @@ export default function App() {
       const subscribed = await subscribeToPush();
 
       if (subscribed) {
-        await syncHabitReminders(habits);
+        await syncHabitReminders(habits, physioReminder.enabled);
         say('Notificações ativadas.');
       } else {
         say('Permissão para notificações negada.');
@@ -221,6 +235,25 @@ export default function App() {
       );
 
       say('Erro ao ativar notificações.');
+    }
+  };
+
+  const updatePhysioReminder = async (enabled: boolean) => {
+    setPhysioReminderBusy(true);
+    try {
+      if (enabled && (!('Notification' in window) || Notification.permission !== 'granted')) {
+        await subscribeToPush();
+      }
+      let synced = await syncHabitReminders(habits, enabled);
+      if (!synced && enabled) {
+        await subscribeToPush();
+        synced = await syncHabitReminders(habits, enabled);
+      }
+      if (!synced) throw new Error('Não foi possível sincronizar. Ative as notificações do AZYRUS.');
+      setPhysioReminder({ enabled });
+      say(enabled ? 'Lembrete diário ativado' : 'Lembrete diário desativado');
+    } finally {
+      setPhysioReminderBusy(false);
     }
   };
 
@@ -293,6 +326,10 @@ export default function App() {
         tasks={tasks}
         setTasks={setTasks}
         say={say}
+        physioReminderEnabled={physioReminder.enabled}
+        physioReminderBusy={physioReminderBusy}
+        onPhysioReminderChange={updatePhysioReminder}
+        physioOpenRequest={physioOpenRequest}
       />
     ) : tab === 'goals' ? (
       <Goals

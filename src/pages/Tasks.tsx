@@ -1,7 +1,7 @@
 import SwipeDelete from '../SwipeDelete';
 import { forgetNoteDraft, rememberNoteDraft } from '../notes';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Plus,
   Search,
@@ -17,6 +17,8 @@ import {
 import type { Setter, Task, Note } from '../types';
 import { Btn, Card, Empty, Field, Head, Sel, Sheet, cx } from '../ui';
 import { today, uid } from '../utils';
+import Physiotherapy, { statusColors } from '../components/Physiotherapy';
+import { loadPhysioRecords, savePhysioRecords, statusLabels, type PhysioRecord, type PhysioRecords } from '../physiotherapy';
 
 const CATS = ['Pessoal', 'Estudos', 'Trabalho', 'Casa', 'Outro'];
 const PRI = ['Baixa', 'Média', 'Alta'];
@@ -36,6 +38,10 @@ type P = {
   tasks: Task[];
   setTasks: Setter<Task[]>;
   say: (message: string) => void;
+  physioReminderEnabled: boolean;
+  physioOpenRequest: number;
+  physioReminderBusy: boolean;
+  onPhysioReminderChange: (enabled: boolean) => Promise<void>;
 };
 
 const dateKey = (year: number, month: number, day: number) =>
@@ -79,7 +85,27 @@ const blankNote = (): Note => {
   };
 };
 
-export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, notesSaved, say }: P) {
+export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, notesSaved, say, physioReminderEnabled, physioReminderBusy, onPhysioReminderChange, physioOpenRequest }: P) {
+  const [storedPhysio, setStoredPhysio] = useState<PhysioRecords>();
+  const [physioLoading, setPhysioLoading] = useState(true);
+  const [physioLoadError, setPhysioLoadError] = useState('');
+  const physioRecords = storedPhysio ?? {};
+  useEffect(() => {
+    let active = true;
+    loadPhysioRecords().then(records => { if (active) setStoredPhysio(records); })
+      .catch(() => { if (active) setPhysioLoadError('Não foi possível carregar os registros. Reabra o aplicativo.'); })
+      .finally(() => { if (active) setPhysioLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const savePhysio = async (date: string, record: PhysioRecord | null) => {
+    const next = { ...physioRecords };
+    if (record) next[date] = record;
+    else delete next[date];
+    await savePhysioRecords(storedPhysio, next);
+    setStoredPhysio(next);
+    say(record ? 'Registro de fisioterapia OK' : 'Registro removido');
+  };
   const [tab, setTab] = useState<'notes' | 'calendar'>('calendar');
   const [search, setSearch] = useState('');
   const [editingNote, setEditingNote] = useState<Note | null>(null);
@@ -88,6 +114,15 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, n
   const [viewYear, setViewYear] = useState(new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(new Date().getMonth());
   const [selectedDate, setSelectedDate] = useState(today());
+
+  useEffect(() => {
+    if (!physioOpenRequest) return;
+    const now = new Date();
+    setTab('calendar');
+    setSelectedDate(today());
+    setViewYear(now.getFullYear());
+    setViewMonth(now.getMonth());
+  }, [physioOpenRequest]);
 
   const filteredNotes = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('pt-BR');
@@ -433,6 +468,7 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, n
 
                 const date = dateKey(viewYear, viewMonth, day);
                 const dayTasks = tasks.filter(task => task.date === date);
+                const physio = physioRecords[date];
                 const selected = date === selectedDate;
                 const isToday = date === today();
 
@@ -449,12 +485,12 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, n
                           ? 'border border-ac'
                           : dayTasks.length ? 'bg-ac/10 text-ac' : 'hover:bg-sf'
                     )}
-                    aria-label={`${day} de ${MONTHS[viewMonth]}, ${dayTasks.length} eventos`}
+                    aria-label={`${day} de ${MONTHS[viewMonth]}, ${dayTasks.length} eventos${physio ? ', fisioterapia: ' + statusLabels[physio.status] : ''}`}
                     aria-pressed={selected}
                   >
                     <span className="text-sm">{day}</span>
 
-                    {dayTasks.length > 0 && (
+                    {(dayTasks.length > 0 || physio) && (
                       <span className="flex gap-0.5 items-center justify-center">
                         {dayTasks.slice(0, 3).map((task, taskIndex) => (
                           <span
@@ -465,13 +501,22 @@ export default function Tasks({ tasks, setTasks, notes, setNotes, notesStatus, n
                             }}
                           />
                         ))}
+                        {physio && <span className="size-2 rounded-full border border-bg" style={{ background: statusColors[physio.status] }} />}
                       </span>
                     )}
                   </button>
                 );
               })}
             </div>
+            <div className="flex flex-wrap justify-center gap-3 text-xs text-mu mt-4">
+              {(Object.keys(statusLabels) as (keyof typeof statusLabels)[]).map(status => <span key={status} className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: statusColors[status] }} />{statusLabels[status]}</span>)}
+            </div>
           </Card>
+
+          <Physiotherapy date={selectedDate} dateLabel={formatDate(selectedDate)} today={today()}
+            records={physioRecords} loading={physioLoading} loadError={physioLoadError}
+            reminderEnabled={physioReminderEnabled} reminderBusy={physioReminderBusy}
+            onReminderChange={onPhysioReminderChange} onSave={savePhysio} />
 
           <div className="flex items-center justify-between gap-3 mb-3">
             <div>

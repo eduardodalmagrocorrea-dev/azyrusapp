@@ -1,6 +1,7 @@
 
 import type { Habit } from './types';
 import { habitTime, validHabitTime } from './utils';
+import { physiotherapyReminder } from '../api/lib/reminder-schedule';
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -66,13 +67,13 @@ export async function subscribeToPush() {
 
 let reminderSync = Promise.resolve();
 
-export function syncHabitReminders(habits: Habit[]) {
-  const next = reminderSync.then(() => sendHabitReminders(habits));
+export function syncHabitReminders(habits: Habit[], physioReminderEnabled = false) {
+  const next = reminderSync.then(() => sendHabitReminders(habits, physioReminderEnabled));
   reminderSync = next.then(() => {}, () => {});
   return next;
 }
 
-async function sendHabitReminders(habits: Habit[]) {
+async function sendHabitReminders(habits: Habit[], physioReminderEnabled: boolean) {
   if (!('serviceWorker' in navigator)) return;
 
   const registration = await navigator.serviceWorker.ready;
@@ -94,6 +95,8 @@ async function sendHabitReminders(habits: Habit[]) {
       })),
     ];
   });
+
+  if (physioReminderEnabled) reminders.push(physiotherapyReminder());
 
   const timezone =
     Intl.DateTimeFormat().resolvedOptions().timeZone ||

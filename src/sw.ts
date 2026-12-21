@@ -35,6 +35,7 @@ self.addEventListener('notificationclick', event => {
     }).then(clients => {
       for (const client of clients) {
         if ('focus' in client) {
+          if (url === '/?view=physiotherapy') client.postMessage({ type: 'AZYRUS_OPEN_PHYSIO' });
           return client.focus();
         }
       }

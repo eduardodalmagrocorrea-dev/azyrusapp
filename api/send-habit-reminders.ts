@@ -1,7 +1,7 @@
 
 import webpush from 'web-push';
 import { supabase } from './lib/supabase.js';
-import { reminderHabitId } from './lib/reminder-schedule.js';
+import { reminderHabitId, PHYSIOTHERAPY_REMINDER_ID, PHYSIOTHERAPY_LINK } from './lib/reminder-schedule.js';
 
 function getLocalTime(timezone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -154,8 +154,10 @@ export default async function handler(req: any, res: any) {
           registered.subscription,
           JSON.stringify({
             title: 'AZYRUS',
-            body: `Hora de: ${reminder.habit_name}`,
-            url: '/',
+            body: reminder.habit_id === PHYSIOTHERAPY_REMINDER_ID
+              ? 'Você foi à fisioterapia hoje? Registre no calendário.'
+              : `Hora de: ${reminder.habit_name}`,
+            url: reminder.habit_id === PHYSIOTHERAPY_REMINDER_ID ? PHYSIOTHERAPY_LINK : '/',
           })
         );
 

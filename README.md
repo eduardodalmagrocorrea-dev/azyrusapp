@@ -30,6 +30,21 @@ O Service Worker é ativado no build/preview.
 
 Os dados ficam localmente no navegador/app. Use **Mais → Exportar dados** para manter um backup JSON.
 
+### Fisioterapia no calendário
+
+Selecione uma data e registre presença, falta ou dia sem sessão. Presença e
+falta exigem uma foto; o GPS do aparelho é opcional e solicitado apenas no
+momento do registro. A foto e a localização são armazenadas no IndexedDB,
+sem sincronização em nuvem e sem envio à IA. Não são prova independente de
+presença/ausência e não entram na exportação JSON atual. Os registros não
+sobrevivem à limpeza do armazenamento do app.
+
+Ative o lembrete no cartão de Fisioterapia. Ele usa a sincronização de push
+existente, diariamente às 18h30 (America/Sao_Paulo), sem virar um hábito
+visível. O toque na notificação abre o calendário. O opt-in é por aparelho.
+
+Teste isolado: `node tests/physiotherapy-local.cjs`.
+
 ### Alterações em lote na AZYRUS AI
 
 Cada comando pode reunir até 100 operações. A prévia compara os valores atuais

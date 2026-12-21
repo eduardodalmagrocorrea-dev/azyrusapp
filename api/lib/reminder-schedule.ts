@@ -1,3 +1,14 @@
+export const PHYSIOTHERAPY_REMINDER_ID = 'azyrus-calendar-physiotherapy';
+export const PHYSIOTHERAPY_LINK = '/?view=physiotherapy';
+export const PHYSIOTHERAPY_TIMEZONE = 'America/Sao_Paulo';
+
+export const physiotherapyReminder = () => ({
+  habitId: PHYSIOTHERAPY_REMINDER_ID,
+  habitName: 'Fisioterapia',
+  time: '18:30',
+  days: [0, 1, 2, 3, 4, 5, 6],
+});
+
 const suffix = '::weekday:';
 
 export function reminderHabitId(id: string) {
