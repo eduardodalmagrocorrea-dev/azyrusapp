@@ -155,7 +155,7 @@ export default async function handler(req: any, res: any) {
           JSON.stringify({
             title: 'AZYRUS',
             body: reminder.habit_id === PHYSIOTHERAPY_REMINDER_ID
-              ? 'Você foi à fisioterapia hoje? Registre no calendário.'
+              ? 'Tire sua foto de fisioterapia de hoje no calendário do AZYRUS.'
               : `Hora de: ${reminder.habit_name}`,
             url: reminder.habit_id === PHYSIOTHERAPY_REMINDER_ID ? PHYSIOTHERAPY_LINK : '/',
           })

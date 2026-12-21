@@ -32,12 +32,21 @@ Os dados ficam localmente no navegador/app. Use **Mais → Exportar dados** para
 
 ### Fisioterapia no calendário
 
-Selecione uma data e registre presença, falta ou dia sem sessão. Presença e
-falta exigem uma foto; o GPS do aparelho é opcional e solicitado apenas no
-momento do registro. A foto e a localização são armazenadas no IndexedDB,
-sem sincronização em nuvem e sem envio à IA. Não são prova independente de
-presença/ausência e não entram na exportação JSON atual. Os registros não
-sobrevivem à limpeza do armazenamento do app.
+Registre presença, falta ou dia sem sessão apenas no dia atual. Cada
+check-in exige uma foto capturada ao vivo no aplicativo (sem seletor de
+arquivos); o GPS é opcional. Ao capturar, o navegador calcula SHA-256 da foto
+e o servidor devolve uma assinatura HMAC com o horário do recebimento,
+o dia de Brasília, o status e o hash. A verificação posterior recomputa o
+hash e valida a assinatura no servidor. O horário não usa o relógio do
+aparelho e registros certificados não são editáveis pela interface.
+
+A certificação exige internet. Fotos/GPS ficam no IndexedDB; a API recebe
+apenas hash, data, status e o comprovante para verificação. Registros antigos
+não são certificados retroativamente. A assinatura detecta alteração dos
+dados originais, mas não é prova independente de presença física nem de
+captura ao vivo contra alguém que controla o cliente/servidor. A rotação do
+AUTH_SECRET impede a verificação de assinaturas antigas. Os registros não
+entram na exportação JSON atual nem sobrevivem à limpeza do armazenamento.
 
 Ative o lembrete no cartão de Fisioterapia. Ele usa a sincronização de push
 existente, diariamente às 18h30 (America/Sao_Paulo), sem virar um hábito
