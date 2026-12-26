@@ -152,6 +152,8 @@ export default function App() {
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, []);
+  const [evolution, setEvolution] = useState(false);
+  useEffect(() => { if (tab !== 'goals') setEvolution(false); }, [tab]);
   const [workoutDay, setWorkoutDay] = useState<number>();
 
   const [morePage, setMorePage] =
@@ -294,11 +296,15 @@ export default function App() {
   const page =
     tab === 'home' ? (
       <Home
+        setHabits={setHabits}
+        setTasks={setTasks}
+        openDiet={() => { setTab('more'); setMorePage('diet'); }}
         name={st.name}
         habits={habits}
         tasks={tasks}
         workouts={workouts}
         go={(id, weekday) => {
+          setEvolution(id === 'goals');
           setWorkoutDay(weekday);
           setTab(id);
           setMorePage('more');
@@ -333,6 +339,7 @@ export default function App() {
       />
     ) : tab === 'goals' ? (
       <Goals
+        evolution={evolution}
         goals={goals}
         setGoals={setGoals}
         say={say}
@@ -345,6 +352,8 @@ export default function App() {
       />
     ) : morePage === 'diet' ? (
       <Diet
+        habits={habits}
+        setHabits={setHabits}
         meals={meals}
         setMeals={setMeals}
         water={water}

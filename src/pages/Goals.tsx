@@ -13,6 +13,7 @@ import { fmtDate, fmtNum, goalPct, num, uid } from '../utils';
 const CATS = ['Pessoal', 'Finanças', 'Estudos', 'Saúde', 'Físico', 'Trabalho', 'Outro'];
 
 type P = {
+  evolution?: boolean;
   goals: Goal[];
   setGoals: Setter<Goal[]>;
   say: (m: string) => void;
@@ -99,9 +100,11 @@ const numeric = (v: string): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-export default function Goals({ goals, setGoals, say }: P) {
-  const [d, setD] = useState<Draft | null>(null);
-  const [physicalGoalId, setPhysicalGoalId] = useState<string | null>(null);
+export default function Goals({ goals, setGoals, say, evolution }: P) {
+  const physical = goals.filter(g => g.category === 'Físico');
+  const [d, setD] = useState<Draft | null>(() => evolution && !physical.length
+    ? draft({ ...blank(), title: 'Minha evolução', category: 'Físico' }) : null);
+  const [physicalGoalId, setPhysicalGoalId] = useState<string | null>(() => evolution && physical.length === 1 ? physical[0].id : null);
   const [section, setSection] = useState<Section>('overview');
   const [record, setRecord] = useState<PhysicalDraft | null>(null);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
@@ -124,10 +127,12 @@ export default function Goals({ goals, setGoals, say }: P) {
       target: num(d.target)
     };
 
+    const newId = g.id || uid();
+    if (!g.id && evolution && g.category === 'Físico') setPhysicalGoalId(newId);
     setGoals(l =>
       g.id
         ? l.map(x => x.id === g.id ? g : x)
-        : [...l, { ...g, id: uid() }]
+        : [...l, { ...g, id: newId }]
     );
 
     say(g.status === 'concluída' ? 'Meta concluída' : 'Meta salva');
@@ -237,6 +242,9 @@ export default function Goals({ goals, setGoals, say }: P) {
 
   const metric = (label: string, key: keyof PhysicalRecord, unit: string) => {
     const values = records.filter(r => typeof r[key] === 'number');
+    const series = values.map(r => Number(r[key])).reverse();
+    const low = Math.min(...series);
+    const range = Math.max(...series) - low;
     const latest = values[0];
     const oldest = values[values.length - 1];
     const difference =
@@ -250,6 +258,13 @@ export default function Goals({ goals, setGoals, say }: P) {
         <p className="text-xl font-medium mt-1">
           {latest ? `${fmtNum(latest[key] as number)} ${unit}` : '—'}
         </p>
+        {series.length > 1 && (
+          <svg viewBox="0 0 120 32" className="w-full my-2 text-ac" role="img"
+            aria-label={label + ' por registro, do mais antigo ao atual: ' + series.map(fmtNum).join(' / ')}>
+            <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+              points={series.map((v,i) => [2 + 116*i/(series.length-1),range ? 29 - 26*(v-low)/range : 16].join(',')).join(' ')} />
+          </svg>
+        )}
         {difference !== null && values.length > 1 && (
           <p className="text-xs text-mu mt-1">
             {difference > 0 ? '+' : ''}{fmtNum(difference)} {unit} desde o primeiro registro

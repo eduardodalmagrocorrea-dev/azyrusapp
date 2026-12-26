@@ -1,3 +1,5 @@
+import { MealPlan } from "../components/Routine";
+import type { Habit } from "../types";
 import SwipeDelete from '../SwipeDelete';
 import { useState } from 'react';
 import { Plus, Trash2, Droplets } from 'lucide-react';
@@ -5,11 +7,11 @@ import type { MealEntry, Setter, WaterEntry } from '../types';
 import { Btn, Card, Empty, Field, Head, Sel, Sheet } from '../ui';
 import { fmtNum, today, uid } from '../utils';
 
-type P={meals:MealEntry[];setMeals:Setter<MealEntry[]>;water:WaterEntry[];setWater:Setter<WaterEntry[]>;say:(m:string)=>void};
+type P={habits:Habit[];setHabits:Setter<Habit[]>;meals:MealEntry[];setMeals:Setter<MealEntry[]>;water:WaterEntry[];setWater:Setter<WaterEntry[]>;say:(m:string)=>void};
 const MEALS=['Café da manhã','Almoço','Lanche','Jantar','Outro'];
 const blank=():MealEntry=>({id:'',date:today(),meal:'Café da manhã',food:'',calories:0,protein:0,carbs:0,fat:0});
 
-export default function Diet({meals,setMeals,water,setWater,say}:P){
+export default function Diet({habits,setHabits,meals,setMeals,water,setWater,say}:P){
   const [form,setForm]=useState<MealEntry|null>(null);
   const [waterForm,setWaterForm]=useState(false);
   const [editingWater,setEditingWater]=useState<WaterEntry|null>(null);
@@ -25,6 +27,7 @@ export default function Diet({meals,setMeals,water,setWater,say}:P){
 
   return <>
     <Head title="Dieta" action={<Btn onClick={()=>setForm(blank())} aria-label="Nova refeição" className="!px-0 w-12"><Plus size={22}/></Btn>}/>
+    <MealPlan habits={habits} setHabits={setHabits}/>
     <Card className="grid grid-cols-2 gap-x-3 gap-y-2 mb-3">
       <div className="min-w-0"><p className="text-sm text-mu">Calorias</p><p className="break-words text-2xl font-semibold mt-1 tabular-nums">{fmtNum(totals.cal)} <span className="text-sm font-normal text-mu">kcal</span></p></div>
       <div className="min-w-0 border-l border-ln pl-3"><p className="text-sm text-mu">Proteína</p><p className="break-words text-2xl font-semibold mt-1 tabular-nums">{fmtNum(totals.p)} <span className="text-sm font-normal text-mu">g</span></p></div>

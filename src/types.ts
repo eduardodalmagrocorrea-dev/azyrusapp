@@ -26,6 +26,8 @@ export type Habit = {
   time: string;
   dayTimes?: Partial<Record<number, string>>;
   reminderEnabled?: boolean;
+  routineKey?: string;
+  details?: string;
   done: string[];
   created: string;
 };

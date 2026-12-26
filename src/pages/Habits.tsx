@@ -277,6 +277,9 @@ export default function Habits({ habits, setHabits, say }: P) {
             autoFocus
           />
 
+          <Field label="Detalhes da rotina" value={form.details ?? ''}
+            onChange={e => setForm({ ...form, details: e.target.value })}
+            placeholder="Porções ou instruções" />
           <Sel
             label="Categoria"
             value={form.category}

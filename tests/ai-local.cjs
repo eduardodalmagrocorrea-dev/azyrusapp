@@ -84,7 +84,7 @@ async function checkBatch() {
 
   const subscription = { endpoint: 'https://push.example/device' };
   const calls = [];
-  const { syncHabitReminders } = load('src/notifications.ts', { './utils': utils }, {
+  const { syncHabitReminders } = load('src/notifications.ts', { './utils': utils, '../api/lib/reminder-schedule': load('api/lib/reminder-schedule.ts', {}) }, {
     navigator: { serviceWorker: { ready: Promise.resolve({
       pushManager: { getSubscription: async () => subscription },
     }) } },
