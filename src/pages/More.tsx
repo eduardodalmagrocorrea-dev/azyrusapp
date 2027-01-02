@@ -63,7 +63,7 @@ type P = {
   setWater: Setter<WaterEntry[]>;
   setFinance: Setter<FinanceTransaction[]>;
   setPage: (
-    p: 'more' | 'workouts' | 'diet' | 'finance' | 'history'
+    p: 'routine' | 'more' | 'workouts' | 'diet' | 'finance' | 'history'
   ) => void;
   say: (m: string) => void;
   onEnableNotifications: () => void;
@@ -448,6 +448,7 @@ export default function More({
         </Card>
 
         {([
+          { id: 'routine', label: 'Rotinas', detail: 'Plano diário e guias de cuidados', Icon: CalendarDays },
           { id: 'diet', label: 'Dieta', detail: 'Refeições e hidratação', Icon: Utensils },
           { id: 'finance', label: 'Finanças', detail: 'Receitas e despesas', Icon: Wallet }
         ] as const).map(({ id, label, detail, Icon }) => (

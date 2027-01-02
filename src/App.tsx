@@ -30,6 +30,7 @@ import type {
 
 import { Btn, Field, cx } from './ui';
 
+import Routines from './pages/Routines';
 import Home from './pages/Home';
 import Habits from './pages/Habits';
 import Tasks from './pages/Tasks';
@@ -138,7 +139,7 @@ export default function App() {
   }, [notesReady, notes, noteStore.isSaved, setNotes]);
 
   const [tab, setTab] = useState<Tab>(() =>
-    new URLSearchParams(window.location.search).get('view') === 'physiotherapy' ? 'tasks' : 'home');
+    new URLSearchParams(window.location.search).get('view') === 'physiotherapy' ? 'tasks' : new URLSearchParams(location.search).get('view') === 'routine' ? 'more' : 'home');
   const [physioReminder, setPhysioReminder] = useLocal('azyrus-physio-reminder-v1', { enabled: false });
   const [physioReminderBusy, setPhysioReminderBusy] = useState(false);
   const [physioOpenRequest, setPhysioOpenRequest] = useState(0);
@@ -157,7 +158,7 @@ export default function App() {
   const [workoutDay, setWorkoutDay] = useState<number>();
 
   const [morePage, setMorePage] =
-    useState<MorePage>('more');
+    useState<MorePage>(() => new URLSearchParams(location.search).get('view') === 'routine' ? 'routine' : 'more');
 
   const [msg, setMsg] = useState('');
 
@@ -298,6 +299,7 @@ export default function App() {
       <Home
         setHabits={setHabits}
         setTasks={setTasks}
+        openRoutine={() => { setTab('more'); setMorePage('routine'); }}
         openDiet={() => { setTab('more'); setMorePage('diet'); }}
         name={st.name}
         habits={habits}
@@ -350,6 +352,12 @@ export default function App() {
         setWorkouts={setWorkouts}
         say={say}
       />
+    ) : morePage === 'routine' ? (
+      <Routines habits={habits} setHabits={setHabits}
+        navigate={(id, day) => {
+          if (id === 'diet') setMorePage('diet');
+          else { setWorkoutDay(day); setTab(id); setMorePage('more'); }
+        }} />
     ) : morePage === 'diet' ? (
       <Diet
         habits={habits}

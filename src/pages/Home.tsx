@@ -3,7 +3,7 @@ import { ChevronDown, SlidersHorizontal, Utensils, ChartNoAxesCombined } from 'l
 import type { Habit, Setter, Tab, Task, Workout } from '../types';
 import { Bar, Btn, CheckBtn, Sheet } from '../ui';
 import { DOW, due, habitTime, iso } from '../utils';
-import { RoutineSetup, toggleDay } from '../components/Routine';
+import { toggleDay } from '../components/Routine';
 
 type Props = {
   name: string;
@@ -13,12 +13,12 @@ type Props = {
   setHabits: Setter<Habit[]>;
   setTasks: Setter<Task[]>;
   go: (tab: Tab, weekday?: number) => void;
+  openRoutine: () => void;
   openDiet: () => void;
 };
 
-export default function Home({ name, habits, tasks, workouts, setHabits, setTasks, go, openDiet }: Props) {
+export default function Home({ name, habits, tasks, workouts, setHabits, setTasks, go, openDiet, openRoutine }: Props) {
   const [now, setNow] = useState(() => new Date());
-  const [setup, setSetup] = useState(false);
   const [selected, setSelected] = useState('');
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -149,7 +149,7 @@ export default function Home({ name, habits, tasks, workouts, setHabits, setTask
           <p className="mt-4">{agenda.length ? 'Tudo em dia!' : 'Seu dia está livre.'}</p>
         )}
         {!habits.some((h) => h.routineKey) && (
-          <Btn className="mt-4 w-full" onClick={() => setSetup(true)}>
+          <Btn className="mt-4 w-full" onClick={openRoutine}>
             Montar minha rotina
           </Btn>
         )}
@@ -172,10 +172,10 @@ export default function Home({ name, habits, tasks, workouts, setHabits, setTask
         </button>
         <button
           className="grid justify-items-center gap-1 min-h-14 border-x border-ln"
-          onClick={() => setSetup(true)}
+          onClick={openRoutine}
         >
           <SlidersHorizontal size={19} className="text-ac" />
-          Rotina
+          Rotinas
         </button>
         <button className="grid justify-items-center gap-1 min-h-14" onClick={() => go('goals')}>
           <ChartNoAxesCombined size={19} className="text-ac" />
@@ -190,7 +190,7 @@ export default function Home({ name, habits, tasks, workouts, setHabits, setTask
           {next.offset ? 'Próximo treino · ' + DOW[next.weekday] : 'Treino de hoje'} · {next.name}
         </button>
       )}
-      {setup && <RoutineSetup habits={habits} setHabits={setHabits} close={() => setSetup(false)} />}
+
       {item && (
         <Sheet title={item.time || 'Hoje'} onClose={() => setSelected('')}>
           <p className="font-semibold break-words">{item.title}</p>

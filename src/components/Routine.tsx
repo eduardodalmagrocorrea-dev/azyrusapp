@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { Habit, Setter } from '../types';
 import { Btn, CheckBtn, Sheet } from '../ui';
-import { due, habitTime, today, uid } from '../utils';
+import { DOW, due, habitTime, today, uid } from '../utils';
 
 const daily = [0, 1, 2, 3, 4, 5, 6];
 
 const plate = '300 g de arroz, 200 g de feijão, 120 g de frango e salada. Pese depois de preparar.';
 type Step = Pick<Habit, 'time' | 'name' | 'details' | 'dayTimes'> & { key: string; days?: number[] };
-const plan: Step[] = [
+export const plan: Step[] = [
   {
     key: 'water',
     time: '06:30',
@@ -48,8 +48,10 @@ const plan: Step[] = [
     key: 'gym',
     time: '20:00',
     name: 'Academia',
-    details: 'Treino até 21:30. Confira as séries na aba Treinos.',
+    details:
+      'Confira a ficha em Treinos. Na sexta, priorize a recuperação se houver fisioterapia. Remaneje a sessão quando necessário.',
     days: [1, 2, 4, 5],
+    dayTimes: { 5: '20:30' },
   },
   { key: 'meal-dinner', time: '21:45', name: 'Jantar', details: plate },
   {
@@ -64,7 +66,114 @@ const plan: Step[] = [
     name: 'Relaxamento',
     details: 'Solte os ombros e relaxe a mandíbula por 1 minuto, sem apertar os dentes.',
   },
-  { key: 'sleep', time: '22:30', name: 'Dormir', details: 'Deixe o celular de lado. Despertar às 06:30.' },
+  {
+    key: 'bed',
+    time: '06:32',
+    name: 'Arrumar a cama',
+    details: 'Abra a janela, arrume a cama e confira as prioridades de hoje.',
+  },
+  {
+    key: 'face',
+    time: '06:47',
+    name: 'Olhos e mandíbula',
+    details:
+      'Se houver inchaço, use um pano limpo e fresco por alguns minutos, sem pressionar os olhos. Relaxe a testa e solte a mandíbula.',
+  },
+  {
+    key: 'teeth',
+    time: '06:55',
+    name: 'Escovar os dentes',
+    details:
+      'Escova macia e creme dental com flúor. Escove por dois minutos e limpe a língua com delicadeza.',
+  },
+  {
+    key: 'leave',
+    time: '07:00',
+    name: 'Conferir a mochila',
+    days: [1, 2, 3, 4, 5],
+    details:
+      'Chaves, carteira, celular, garrafa, marmita e itens do treino. Confira o transporte e a primeira tarefa do trabalho.',
+  },
+  {
+    key: 'focus',
+    time: '12:15',
+    days: [1, 2, 3, 4, 5],
+    name: 'Estudo na biblioteca',
+    details:
+      'Escolha uma matéria. Deixe o celular na mochila, estude por 25 min e tente explicar de memória. Anote uma dúvida para a aula.',
+  },
+  {
+    key: 'english',
+    time: '12:50',
+    name: 'Inglês e pronúncia',
+    details:
+      'Ouça um trecho curto, repita em voz alta, grave sua voz e use três palavras novas em frases. Revise amanhã.',
+  },
+  {
+    key: 'water-pm',
+    time: '16:00',
+    name: 'Conferir a garrafa',
+    details:
+      'Reponha água e faça uma pausa para se movimentar. Ajuste a hidratação ao calor e ao treino.',
+  },
+  {
+    key: 'recovery',
+    time: '18:00',
+    days: [3, 5],
+    name: 'Fisioterapia',
+    details:
+      'Siga a sessão orientada. Use o Calendário para registrar a foto e o horário. Esta marcação não substitui esse registro.',
+  },
+  {
+    key: 'walk',
+    time: '17:00',
+    days: [0, 6],
+    name: 'Caminhada leve',
+    details:
+      'Se liberado e confortável, faça uma caminhada curta. Prefira descanso se houver dor ou inchaço.',
+  },
+  {
+    key: 'weekly',
+    time: '10:00',
+    days: [0],
+    name: 'Revisão semanal',
+    details:
+      'Troque toalhas e fronha, cuide das unhas, limpe a escova de cabelo e separe roupa limpa. Planeje compras, treinos, contas e três prioridades.',
+  },
+  {
+    key: 'budget',
+    time: '19:00',
+    dayTimes: { 3: '20:15', 5: '20:15' },
+    name: 'Registrar gastos',
+    details: 'Anote os gastos em Finanças, confira vencimentos e o saldo da semana.',
+  },
+  {
+    key: 'prepare',
+    time: '19:10',
+    dayTimes: { 3: '20:25', 5: '20:25' },
+    name: 'Organizar o quarto e a mochila',
+    details:
+      'Guarde chaves e carteira no lugar de sempre. Separe roupa, lanche e material de amanhã. Deixe perecíveis na geladeira.',
+  },
+  {
+    key: 'read',
+    time: '22:00',
+    name: 'Leitura e reflexão',
+    details:
+      'Desligue as telas. Leia algumas páginas ou um trecho da Bíblia. Relembre uma atitude positiva e uma conversa em que evitou fofoca.',
+  },
+  {
+    key: 'mind',
+    time: '22:25',
+    name: 'Meditar e desacelerar',
+    details: 'Observe a respiração por alguns minutos, sem prender o ar. Deixe o celular longe da cama.',
+  },
+  {
+    key: 'sleep',
+    time: '22:30',
+    name: 'Dormir',
+    details: 'Deixe o celular de lado. Despertar às 06:30.',
+  },
 ];
 
 type Props = { habits: Habit[]; setHabits: Setter<Habit[]> };
@@ -74,8 +183,11 @@ const normalize = (s: string) =>
     .toLocaleLowerCase('pt-BR')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-const exists = (list: Habit[], step: Step) =>
-  list.some((h) => h.routineKey === step.key || normalize(h.name) === normalize(step.name));
+export const findStep = (list: Habit[], step: Step) =>
+  list.find((h) => h.routineKey === step.key) ??
+  list.find((h) => !h.routineKey && normalize(h.name) === normalize(step.name));
+const exists = (list: Habit[], step: Step) => Boolean(findStep(list, step));
+plan.sort((a, b) => a.time.localeCompare(b.time));
 
 export function RoutineSetup({ habits, setHabits, close }: Props & { close: () => void }) {
   const [skip, setSkip] = useState<string[]>([]);
@@ -91,14 +203,24 @@ export function RoutineSetup({ habits, setHabits, close }: Props & { close: () =
       created: today(),
       done: [],
     }));
-    setHabits((prev) => [...prev, ...additions.filter((h) => !exists(prev, { ...h, key: h.routineKey! }))]);
+    setHabits((prev) => [
+      ...prev,
+      ...additions.filter((h) => !exists(prev, { ...h, key: h.routineKey! })),
+    ]);
     close();
   }
   return (
     <Sheet title="Minha rotina" onClose={close}>
       <p className="mb-3 text-sm text-mu">
-        Escolha o que adicionar. Ajuste horários, dias e lembretes em Hábitos. Os avisos começam desligados.
+        Escolha o que adicionar aos Hábitos. As porções são exemplos. Ajuste horários, dias e lembretes
+        em Hábitos. Os avisos começam desligados.
       </p>
+      <button
+        className="text-ac text-sm min-h-11"
+        onClick={() => setSkip(selected.length ? plan.map((s) => s.key) : [])}
+      >
+        {selected.length ? 'Desmarcar novos itens' : 'Selecionar novos itens'}
+      </button>
       {plan.map((step) => {
         const saved = exists(habits, step);
         return (
@@ -120,8 +242,11 @@ export function RoutineSetup({ habits, setHabits, close }: Props & { close: () =
               </span>
               {!saved && (
                 <span className="block text-sm text-mu">
-                  {step.days && 'Seg, ter, qui e sex. '}
-                  {step.dayTimes && 'Qua e sex às 17:30. '}
+                  {step.days && step.days.map((d) => DOW[d]).join(', ') + ' · '}
+                  {step.dayTimes &&
+                    Object.entries(step.dayTimes)
+                      .map(([d, t]) => DOW[Number(d)] + ' ' + t)
+                      .join(', ') + ' · '}
                   {step.details}
                 </span>
               )}

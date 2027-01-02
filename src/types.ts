@@ -12,6 +12,7 @@ export type Tab =
   | 'more';
 
 export type MorePage =
+  | 'routine'
   | 'more'
   | 'workouts'
   | 'diet'
