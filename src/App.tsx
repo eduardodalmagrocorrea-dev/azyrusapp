@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Asterisk,
   CalendarDays,
+  ListChecks,
   ChevronLeft,
   Ellipsis,
   Dumbbell,
@@ -58,6 +59,7 @@ const TABS: [Tab, string, typeof HomeIcon][] = [
   ['habits', 'Hábitos', Flame],
   ['workouts', 'Treinos', Dumbbell],
   ['tasks', 'Calendário', CalendarDays],
+  ['routine', 'Rotinas', ListChecks],
   ['goals', 'Metas', Target],
   ['more', 'Mais', Ellipsis]
 ];
@@ -67,7 +69,8 @@ const DEFAULT_NAVIGATION: NavigationLayout = {
     'home',
     'habits',
     'workouts',
-    'tasks'
+    'tasks',
+    'routine'
   ],
   settings: ['goals']
 };
@@ -90,7 +93,12 @@ export default function App() {
 
   const isPreviousDefault = (layout: NavigationLayout) =>
     layout.version === undefined && layout.bar.join(',') === 'home,habits,workouts,tasks,goals' && layout.settings.length === 0;
-  const navigation = isPreviousDefault(savedNavigation) ? DEFAULT_NAVIGATION : savedNavigation;
+  function withRoutine(layout: NavigationLayout): NavigationLayout {
+    if (isPreviousDefault(layout)) return DEFAULT_NAVIGATION;
+    if (layout.bar.includes('routine') || layout.settings.includes('routine')) return layout;
+    return { ...layout, bar: [...layout.bar, 'routine'] };
+  }
+  const navigation = withRoutine(savedNavigation);
 
   const [authenticated, setAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -139,7 +147,7 @@ export default function App() {
   }, [notesReady, notes, noteStore.isSaved, setNotes]);
 
   const [tab, setTab] = useState<Tab>(() =>
-    new URLSearchParams(window.location.search).get('view') === 'physiotherapy' ? 'tasks' : new URLSearchParams(location.search).get('view') === 'routine' ? 'more' : 'home');
+    new URLSearchParams(window.location.search).get('view') === 'physiotherapy' ? 'tasks' : new URLSearchParams(location.search).get('view') === 'routine' ? 'routine' : 'home');
   const [physioReminder, setPhysioReminder] = useLocal('azyrus-physio-reminder-v1', { enabled: false });
   const [physioReminderBusy, setPhysioReminderBusy] = useState(false);
   const [physioOpenRequest, setPhysioOpenRequest] = useState(0);
@@ -158,7 +166,7 @@ export default function App() {
   const [workoutDay, setWorkoutDay] = useState<number>();
 
   const [morePage, setMorePage] =
-    useState<MorePage>(() => new URLSearchParams(location.search).get('view') === 'routine' ? 'routine' : 'more');
+    useState<MorePage>('more');
 
   const [msg, setMsg] = useState('');
 
@@ -299,7 +307,7 @@ export default function App() {
       <Home
         setHabits={setHabits}
         setTasks={setTasks}
-        openRoutine={() => { setTab('more'); setMorePage('routine'); }}
+        openRoutine={() => { setTab('routine'); setMorePage('more'); }}
         openDiet={() => { setTab('more'); setMorePage('diet'); }}
         name={st.name}
         habits={habits}
@@ -352,10 +360,10 @@ export default function App() {
         setWorkouts={setWorkouts}
         say={say}
       />
-    ) : morePage === 'routine' ? (
+    ) : tab === 'routine' ? (
       <Routines habits={habits} setHabits={setHabits}
         navigate={(id, day) => {
-          if (id === 'diet') setMorePage('diet');
+          if (id === 'diet') { setTab('more'); setMorePage('diet'); }
           else { setWorkoutDay(day); setTab(id); setMorePage('more'); }
         }} />
     ) : morePage === 'diet' ? (
@@ -408,7 +416,7 @@ export default function App() {
         onEnableNotifications={enableNotifications}
         navigation={navigation}
         setNavigation={update => setSavedNavigation(current => ({
-          ...(typeof update === 'function' ? update(isPreviousDefault(current) ? DEFAULT_NAVIGATION : current) : update),
+          ...(typeof update === 'function' ? update(withRoutine(current)) : update),
           version: 2
         }))}
         onOpenTab={id => {
@@ -495,7 +503,8 @@ export default function App() {
                     : undefined
                 }
                 className={cx(
-                  'flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium min-w-0',
+                  'flex flex-col items-center justify-center gap-0.5 font-medium min-w-0',
+                  visibleTabs.length > 5 ? 'text-[10px]' : 'text-[11px]',
                   active
                     ? 'text-ac'
                     : 'text-mu'
@@ -503,7 +512,7 @@ export default function App() {
               >
                 <span className="nav-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>
 
-                <span className="truncate max-w-full px-1">
+                <span className="truncate max-w-full px-0.5">
                   {label}
                 </span>
               </button>

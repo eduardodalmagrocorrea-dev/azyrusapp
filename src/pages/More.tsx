@@ -11,6 +11,7 @@ import {
   History,
   Home,
   CalendarDays,
+  ListChecks,
   Settings2,
   Target,
   Trash2,
@@ -63,7 +64,7 @@ type P = {
   setWater: Setter<WaterEntry[]>;
   setFinance: Setter<FinanceTransaction[]>;
   setPage: (
-    p: 'routine' | 'more' | 'workouts' | 'diet' | 'finance' | 'history'
+    p: 'more' | 'workouts' | 'diet' | 'finance' | 'history'
   ) => void;
   say: (m: string) => void;
   onEnableNotifications: () => void;
@@ -95,6 +96,12 @@ const NAV_ITEMS: {
     label: 'Treinos',
     description: 'Planejamento de exercícios',
     icon: Dumbbell
+  },
+  {
+    id: 'routine',
+    label: 'Rotinas',
+    description: 'Plano diário e guias de cuidados',
+    icon: ListChecks
   },
   {
     id: 'tasks',
@@ -448,7 +455,6 @@ export default function More({
         </Card>
 
         {([
-          { id: 'routine', label: 'Rotinas', detail: 'Plano diário e guias de cuidados', Icon: CalendarDays },
           { id: 'diet', label: 'Dieta', detail: 'Refeições e hidratação', Icon: Utensils },
           { id: 'finance', label: 'Finanças', detail: 'Receitas e despesas', Icon: Wallet }
         ] as const).map(({ id, label, detail, Icon }) => (

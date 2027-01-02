@@ -5,6 +5,7 @@ export type Setter<T> = Dispatch<SetStateAction<T>>;
 
 export type Tab =
   | 'home'
+  | 'routine'
   | 'habits'
   | 'workouts'
   | 'tasks'
@@ -12,7 +13,6 @@ export type Tab =
   | 'more';
 
 export type MorePage =
-  | 'routine'
   | 'more'
   | 'workouts'
   | 'diet'
